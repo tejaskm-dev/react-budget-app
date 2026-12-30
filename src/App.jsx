@@ -1,17 +1,17 @@
 import { useEffect, useMemo, useState } from 'react';
 
-const STORAGE_KEY = 'tejaskm-react-budget-v1';
+const STORAGE_KEY = 'tejaskm-ledger-budget-v2';
 
-const CATEGORIES = ['Food', 'Transport', 'Housing', 'Education', 'Utilities', 'Entertainment', 'Salary', 'Other'];
+const CATEGORIES = ['Food', 'Transit', 'Housing', 'Study', 'Utilities', 'Personal', 'Income'];
 
 const DEFAULT_STATE = {
-  monthlyBudget: 25000,
+  monthlyBudget: 18000,
   transactions: [
-    { id: '1', label: 'Monthly Stipend', amount: 30000, type: 'income', category: 'Salary', date: '2026-12-01' },
-    { id: '2', label: 'Hostel & Mess', amount: 7500, type: 'expense', category: 'Housing', date: '2026-12-03' },
-    { id: '3', label: 'College Bus Pass', amount: 1800, type: 'expense', category: 'Transport', date: '2026-12-05' },
-    { id: '4', label: 'Cloud & Domain Renewal', amount: 1200, type: 'expense', category: 'Education', date: '2026-12-10' },
-    { id: '5', label: 'Groceries & Snacks', amount: 2400, type: 'expense', category: 'Food', date: '2026-12-14' },
+    { id: '1', label: 'Freelance Landing Page', amount: 22000, type: 'income', category: 'Income', date: '2026-12-02' },
+    { id: '2', label: 'Hostel & Mess Fees', amount: 6800, type: 'expense', category: 'Housing', date: '2026-12-04' },
+    { id: '3', label: 'Kochi1 Metro & Bus Pass', amount: 1450, type: 'expense', category: 'Transit', date: '2026-12-06' },
+    { id: '4', label: 'Lab Printouts & Spiral Binding', amount: 420, type: 'expense', category: 'Study', date: '2026-12-11' },
+    { id: '5', label: 'Canteen & Evening Coffee', amount: 1960, type: 'expense', category: 'Food', date: '2026-12-15' },
   ],
 };
 
@@ -48,16 +48,11 @@ export default function App() {
   }, [state]);
 
   const summary = useMemo(() => {
-    const income = state.transactions
-      .filter((t) => t.type === 'income')
-      .reduce((acc, t) => acc + t.amount, 0);
-    const expenses = state.transactions
-      .filter((t) => t.type === 'expense')
-      .reduce((acc, t) => acc + t.amount, 0);
+    const income = state.transactions.filter((t) => t.type === 'income').reduce((a, t) => a + t.amount, 0);
+    const expenses = state.transactions.filter((t) => t.type === 'expense').reduce((a, t) => a + t.amount, 0);
     const balance = income - expenses;
-    const budgetUsedPct = state.monthlyBudget > 0 ? Math.min(100, Math.round((expenses / state.monthlyBudget) * 100)) : 0;
-    const overBudget = expenses > state.monthlyBudget;
-    return { income, expenses, balance, budgetUsedPct, overBudget };
+    const usedPct = state.monthlyBudget > 0 ? Math.min(100, Math.round((expenses / state.monthlyBudget) * 100)) : 0;
+    return { income, expenses, balance, usedPct, over: expenses > state.monthlyBudget };
   }, [state]);
 
   const categoryTotals = useMemo(() => {
@@ -78,37 +73,37 @@ export default function App() {
     });
   }, [state.transactions, filterType, search]);
 
-  function handleAddTransaction(e) {
+  function handleAdd(e) {
     e.preventDefault();
-    const cleanLabel = label.trim();
-    const numericAmount = Number(amount);
-    if (!cleanLabel || !Number.isFinite(numericAmount) || numericAmount <= 0) return;
-
-    const nextTx = {
-      id: crypto.randomUUID?.() || String(Date.now()),
-      label: cleanLabel,
-      amount: Math.round(numericAmount),
-      type,
-      category,
-      date: new Date().toISOString().slice(0, 10),
-    };
-
+    const clean = label.trim();
+    const num = Number(amount);
+    if (!clean || !Number.isFinite(num) || num <= 0) return;
     setState((prev) => ({
       ...prev,
-      transactions: [nextTx, ...prev.transactions],
+      transactions: [
+        {
+          id: crypto.randomUUID?.() || String(Date.now()),
+          label: clean,
+          amount: Math.round(num),
+          type,
+          category,
+          date: new Date().toISOString().slice(0, 10),
+        },
+        ...prev.transactions,
+      ],
     }));
     setLabel('');
     setAmount('');
   }
 
-  function deleteTransaction(id) {
+  function removeTx(id) {
     setState((prev) => ({
       ...prev,
       transactions: prev.transactions.filter((t) => t.id !== id),
     }));
   }
 
-  function updateMonthlyBudget(e) {
+  function saveLimit(e) {
     e.preventDefault();
     const next = Number(budgetInput);
     if (!Number.isFinite(next) || next <= 0) return;
@@ -116,155 +111,134 @@ export default function App() {
   }
 
   return (
-    <main className="page">
-      <header className="top-header">
+    <main className="ledger-shell">
+      <header className="top-bar">
         <div>
-          <h1>Budget Tracker</h1>
-          <p className="muted">Track monthly income, category expenses, and budget limits.</p>
+          <p className="eyebrow">PERSONAL LEDGER · DEC 2026</p>
+          <h1>Monthly Budget</h1>
         </div>
-        <form className="budget-limit-form" onSubmit={updateMonthlyBudget}>
-          <label htmlFor="budget-limit">Monthly Limit (₹)</label>
-          <div className="budget-limit-row">
+        <form className="limit-form" onSubmit={saveLimit}>
+          <label htmlFor="limit-input">Monthly Cap</label>
+          <div className="limit-row">
             <input
-              id="budget-limit"
+              id="limit-input"
               type="number"
-              min="100"
+              min="500"
               step="100"
               value={budgetInput}
               onChange={(e) => setBudgetInput(e.target.value)}
             />
-            <button type="submit" className="btn secondary">
-              Save
-            </button>
+            <button type="submit" className="btn ghost">Update</button>
           </div>
         </form>
       </header>
 
-      <section className="kpi-grid" aria-label="Financial summary">
-        <article className="kpi-card">
-          <span className="kpi-label">Net Balance</span>
-          <strong className={`kpi-value ${summary.balance >= 0 ? 'pos' : 'neg'}`}>
-            {formatINR(summary.balance)}
-          </strong>
-        </article>
-        <article className="kpi-card">
-          <span className="kpi-label">Total Income</span>
-          <strong className="kpi-value pos">{formatINR(summary.income)}</strong>
-        </article>
-        <article className="kpi-card">
-          <span className="kpi-label">Total Expenses</span>
-          <strong className="kpi-value neg">{formatINR(summary.expenses)}</strong>
-        </article>
-        <article className="kpi-card">
-          <span className="kpi-label">Budget Used ({summary.budgetUsedPct}%)</span>
-          <strong className={`kpi-value ${summary.overBudget ? 'neg' : ''}`}>
-            {formatINR(Math.max(0, state.monthlyBudget - summary.expenses))} left
-          </strong>
-          <div className="progress-track" aria-hidden="true">
-            <div
-              className={`progress-fill ${summary.overBudget ? 'over' : ''}`}
-              style={{ width: `${summary.budgetUsedPct}%` }}
-            />
+      <section className="summary-strip" aria-label="Monthly totals">
+        <div className="metric">
+          <span className="m-label">Net Balance</span>
+          <strong className={`m-val ${summary.balance >= 0 ? 'pos' : 'neg'}`}>{formatINR(summary.balance)}</strong>
+        </div>
+        <div className="metric">
+          <span className="m-label">Income</span>
+          <strong className="m-val pos">{formatINR(summary.income)}</strong>
+        </div>
+        <div className="metric">
+          <span className="m-label">Spent</span>
+          <strong className="m-val neg">{formatINR(summary.expenses)}</strong>
+        </div>
+        <div className="metric">
+          <span className="m-label">Cap Used ({summary.usedPct}%)</span>
+          <strong className="m-val">{formatINR(Math.max(0, state.monthlyBudget - summary.expenses))} left</strong>
+          <div className="bar-track">
+            <div className={`bar-fill ${summary.over ? 'is-over' : ''}`} style={{ width: `${summary.usedPct}%` }} />
           </div>
-        </article>
+        </div>
       </section>
 
-      <div className="content-grid">
-        <section className="panel">
-          <h2>Add Transaction</h2>
-          <form className="tx-form" onSubmit={handleAddTransaction}>
+      <div className="ledger-grid">
+        <section className="box">
+          <h2>Record Entry</h2>
+          <form className="entry-form" onSubmit={handleAdd}>
             <div className="field">
-              <label htmlFor="tx-label">Description</label>
+              <label htmlFor="tx-desc">Description</label>
               <input
-                id="tx-label"
+                id="tx-desc"
                 type="text"
-                placeholder="e.g. Lunch, Freelance payment"
+                placeholder="e.g. Mess bill, Metro top-up"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
                 required
               />
             </div>
-
-            <div className="field-row">
+            <div className="two-col">
               <div className="field">
-                <label htmlFor="tx-amount">Amount (₹)</label>
+                <label htmlFor="tx-amt">Amount (₹)</label>
                 <input
-                  id="tx-amount"
+                  id="tx-amt"
                   type="number"
                   min="1"
-                  step="1"
-                  placeholder="500"
+                  placeholder="350"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
                   required
                 />
               </div>
               <div className="field">
-                <label htmlFor="tx-type">Type</label>
-                <select id="tx-type" value={type} onChange={(e) => setType(e.target.value)}>
+                <label htmlFor="tx-kind">Type</label>
+                <select id="tx-kind" value={type} onChange={(e) => setType(e.target.value)}>
                   <option value="expense">Expense</option>
                   <option value="income">Income</option>
                 </select>
               </div>
             </div>
-
             <div className="field">
               <label htmlFor="tx-cat">Category</label>
               <select id="tx-cat" value={category} onChange={(e) => setCategory(e.target.value)}>
                 {CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
+                  <option key={c} value={c}>{c}</option>
                 ))}
               </select>
             </div>
-
-            <button type="submit" className="btn primary full">
-              Add Transaction
-            </button>
+            <button type="submit" className="btn solid full">Add Entry</button>
           </form>
 
-          <h2 className="subhead">Spending by Category</h2>
-          {categoryTotals.length === 0 ? (
-            <p className="muted">No expenses recorded yet.</p>
-          ) : (
-            <ul className="cat-list">
-              {categoryTotals.map(([cat, total]) => {
-                const pct = summary.expenses > 0 ? Math.round((total / summary.expenses) * 100) : 0;
-                return (
-                  <li key={cat} className="cat-item">
-                    <div className="cat-row">
-                      <span>{cat}</span>
-                      <span>
-                        {formatINR(total)} ({pct}%)
-                      </span>
-                    </div>
-                    <div className="progress-track">
-                      <div className="progress-fill" style={{ width: `${pct}%` }} />
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
+          <div className="breakdown">
+            <h3>Spending Split</h3>
+            {categoryTotals.length === 0 ? (
+              <p className="muted">No expenses yet.</p>
+            ) : (
+              <ul className="split-list">
+                {categoryTotals.map(([cat, total]) => {
+                  const pct = summary.expenses > 0 ? Math.round((total / summary.expenses) * 100) : 0;
+                  return (
+                    <li key={cat}>
+                      <div className="split-row">
+                        <span>{cat}</span>
+                        <span className="mono">{formatINR(total)} · {pct}%</span>
+                      </div>
+                      <div className="bar-track thin">
+                        <div className="bar-fill" style={{ width: `${pct}%` }} />
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </section>
 
-        <section className="panel">
-          <div className="panel-header">
-            <h2>Transactions ({visibleTransactions.length})</h2>
-            <div className="filter-controls">
+        <section className="box">
+          <div className="box-head">
+            <h2>Entries ({visibleTransactions.length})</h2>
+            <div className="filters">
               <input
                 type="search"
-                placeholder="Search..."
-                aria-label="Search transactions"
+                placeholder="Filter entries..."
+                aria-label="Search entries"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
-              <select
-                aria-label="Filter by type"
-                value={filterType}
-                onChange={(e) => setFilterType(e.target.value)}
-              >
+              <select value={filterType} onChange={(e) => setFilterType(e.target.value)} aria-label="Filter type">
                 <option value="all">All</option>
                 <option value="expense">Expenses</option>
                 <option value="income">Income</option>
@@ -273,34 +247,36 @@ export default function App() {
           </div>
 
           {visibleTransactions.length === 0 ? (
-            <p className="empty-box">No transactions match the current filter.</p>
+            <p className="empty-note">No entries match your filter.</p>
           ) : (
-            <ul className="tx-list">
-              {visibleTransactions.map((tx) => (
-                <li key={tx.id} className="tx-item">
-                  <div className="tx-info">
-                    <strong>{tx.label}</strong>
-                    <span className="tx-meta">
-                      {tx.category} · {tx.date}
-                    </span>
-                  </div>
-                  <div className="tx-right">
-                    <span className={`tx-amount ${tx.type === 'income' ? 'pos' : 'neg'}`}>
-                      {tx.type === 'income' ? '+' : '-'}
-                      {formatINR(tx.amount)}
-                    </span>
-                    <button
-                      type="button"
-                      className="del-btn"
-                      onClick={() => deleteTransaction(tx.id)}
-                      aria-label={`Delete ${tx.label}`}
-                    >
-                      ×
-                    </button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+            <table className="ledger-table">
+              <thead>
+                <tr>
+                  <th>Item</th>
+                  <th>Category</th>
+                  <th>Date</th>
+                  <th className="num">Amount</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {visibleTransactions.map((tx) => (
+                  <tr key={tx.id}>
+                    <td className="item-col">{tx.label}</td>
+                    <td><span className="cat-tag">{tx.category}</span></td>
+                    <td className="mono muted">{tx.date}</td>
+                    <td className={`num mono ${tx.type === 'income' ? 'pos' : 'neg'}`}>
+                      {tx.type === 'income' ? '+' : '-'}{formatINR(tx.amount)}
+                    </td>
+                    <td className="act-col">
+                      <button type="button" className="rm-btn" onClick={() => removeTx(tx.id)} aria-label={`Delete ${tx.label}`}>
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           )}
         </section>
       </div>
